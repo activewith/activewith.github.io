@@ -133,7 +133,7 @@ body.locked .wrap{display:none}
     <button class="manage-only" id="btnImport">JSON 가져오기</button>
     <button class="manage-only danger" id="btnReset">임시 수정 취소</button>
     <button id="btnManage" title="관리 모드">⚙︎ 관리</button>
-    <button id="btnLock" title="잠그고 이 기기에서 비밀번호 잊기">🔒 잠금</button>
+    <button class="manage-only" id="btnLock" title="관리 모드를 끝내고 이 기기에 기억된 비밀번호를 지웁니다">🔒 잠금</button>
   </div>
 
   <div id="list"></div>
@@ -156,8 +156,8 @@ body.locked .wrap{display:none}
       <label>CNAME 대상<input name="cname" placeholder="xxx.netlify.app"></label>
       <label>최근 수정일<input name="updated" type="date"></label>
       <label>태그 (쉼표 구분)<input name="tags" placeholder="입찰, 계산기"></label>
-      <label class="full">메모 (관리용)<textarea name="memo" rows="2"></textarea></label>
-      <label class="check full"><input type="checkbox" name="hidden"> 공개 목록에서 숨김 (페이지 소스에는 남음)</label>
+      <label class="full">메모 (관리 모드에서만 보임)<textarea name="memo" rows="2"></textarea></label>
+      <label class="check full"><input type="checkbox" name="hidden"> 공개 목록에서 숨김 (관리 모드에서만 보임)</label>
     </div>
     <div class="dlg-foot">
       <button type="button" class="danger" id="btnDelete">삭제</button>
@@ -196,18 +196,21 @@ body.locked .wrap{display:none}
 
 <script>
 /* ============================================================
-   activewith.net 허브 — 암호화 버전
+   activewith.net 허브 — 목록은 공개, 관리만 비밀번호
+   - PUB: 누구나 보는 공개 목록(평문). 숨긴 앱과 메모·호스팅·CNAME은 넣지 않습니다.
+          null이면 아직 공개 전이라 전체를 비밀번호로 막습니다.
    - ENC: 앱 목록을 비밀번호로 암호화한 데이터 (PBKDF2-SHA256 → AES-256-GCM)
    - SEED: 최초 설정용 평문 목록. 암호화된 파일을 만들면 자동으로 비워집니다.
      SEED가 채워진 파일은 절대 업로드하지 마세요.
    ============================================================ */
 const ENC = /*ENC*/{"v":1,"iter":600000,"salt":"LrloZ0FxjufWNSWm36webg==","iv":"fsZF+yREwLvI9bMK","ct":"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"}/*END*/;
+const PUB = /*PUB*/null/*END*/;
 const SEED = /*SEED*/[]/*END*/;
 const TEMPLATE = ("<!DOCTYPE html>\n" + document.documentElement.outerHTML)
   .replace(/<script[^>]+src="[a-z-]+-extension:[^>]*><\/script>/g, "");
 
 const ITER = 600000;
-const LS_KEY = "aw_key_v2", LS_DRAFT = "aw_draft_v2", LS_VIEW = "aw_view_v1",
+const LS_KEY = "aw_key_v3", LS_DRAFT = "aw_draft_v2", LS_VIEW = "aw_view_v1",
   LS_TOKEN = "aw_gh_token_v1", LS_BASE = "aw_base_v1", LS_PUB = "aw_pub_v1";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -248,15 +251,27 @@ async function loadRememberedKey(){
   }catch(e){ return null; }
 }
 
+/* ---------- 공개 목록 ---------- */
+const PUB_FIELDS = ["id","name","icon","url","desc","category","status","updated","tags"];
+function publicView(list){
+  return list.filter(a => !a.hidden).map(a => Object.fromEntries(PUB_FIELDS.filter(k => a[k] !== undefined).map(k => [k, a[k]])));
+}
+/* 스크립트 안에 안전하게 넣기 위해 < 와 주석 끝 기호를 이스케이프 */
+function pubLiteral(list){ return "/*PUB*/" + JSON.stringify(publicView(list)).replace(/</g, "\\u003c").replace(/\*\//g, "*\\/") + "/*END*/"; }
+let lastPub = PUB;
+
 /* ---------- 잠금 화면 ---------- */
+function closeGate(){ $("#gate").style.display = "none"; $("#gateBox").innerHTML = ""; }
 function gateUnlock(msg){
+  $("#gate").style.display = "grid";
   $("#gateBox").innerHTML = `
-    <h2>activewith.net</h2>
+    <h2>${PUB ? "관리 모드" : "activewith.net"}</h2>
     <p>비밀번호를 입력하세요.</p>
     <input type="password" id="pw" autocomplete="current-password" autofocus>
-    <label class="row"><input type="checkbox" id="remember" checked> 이 기기에서 기억하기</label>
+    <label class="row"><input type="checkbox" id="remember"> 이 기기에서 기억하기</label>
     <div class="err" id="err">${esc(msg||"")}</div>
-    <button class="primary" id="go">열기</button>`;
+    <button class="primary" id="go">열기</button>${PUB ? '<button id="gateCancel">취소</button>' : ""}`;
+  if (PUB) $("#gateCancel").onclick = closeGate;
   const submit = async () => {
     const pw = $("#pw").value; if (!pw) return;
     $("#go").disabled = true; $("#err").textContent = "확인 중…";
@@ -309,6 +324,7 @@ async function downloadEncrypted(list){
   const enc = await packList(list);
   let html = TEMPLATE
     .replace(marker("ENC"), () => "/*ENC*/" + JSON.stringify(enc) + "/*END*/")
+    .replace(marker("PUB"), () => pubLiteral(list))
     .replace(marker("SEED"), () => "/*SEED*/[]/*END*/");
   html = html.replace(/<body[^>]*>/, '<body class="locked">');
   const b = new Blob([html], {type:"text/html"});
@@ -319,7 +335,7 @@ async function downloadEncrypted(list){
 }
 
 /* ---------- GitHub에 바로 반영 ----------
-   저장소의 최신 index.html을 읽어 ENC(암호화된 목록)만 바꿔 커밋합니다.
+   저장소의 최신 index.html을 읽어 ENC(암호화된 전체 목록)와 PUB(공개 목록)만 바꿔 커밋합니다.
    화면·기능 코드는 저장소에 있는 것을 그대로 두므로 되돌아가지 않습니다. */
 const GH_FILE = "https://api.github.com/repos/activewith/activewith.github.io/contents/index.html";
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=activewith-hub&description=activewith.net+app+list&target_name=activewith&expires_in=365&contents=write";
@@ -352,8 +368,10 @@ async function pushList(list, token){
   const remote = JSON.parse(m[1]);
   if (remote && remote.iv !== (store.get(LS_BASE) || ENC.iv) &&
       !confirm("다른 기기에서 먼저 반영한 변경(또는 비밀번호 변경)이 있습니다.\n계속하면 그 변경은 사라지고 지금 화면의 목록으로 바뀝니다.\n\n덮어쓸까요?")) return null;
+  if (!marker("PUB").test(html)) throw new GhError(-1, "저장소의 index.html 형식이 예상과 달라 중단했습니다.");
   const enc = await packList(list);
-  const out = html.replace(marker("ENC"), () => "/*ENC*/" + JSON.stringify(enc) + "/*END*/");
+  const out = html.replace(marker("ENC"), () => "/*ENC*/" + JSON.stringify(enc) + "/*END*/")
+    .replace(marker("PUB"), () => pubLiteral(list));
   await gh(token, {method:"PUT", body:JSON.stringify({message:"앱 목록 수정", branch:"main", sha:cur.sha, content:bytesToB64(te.encode(out))})});
   return enc;
 }
@@ -375,7 +393,7 @@ async function publish(){
   try{
     store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey)));
     const enc = await pushList(apps, token);
-    if (enc) markSent(enc, "push");
+    if (enc){ markSent(enc, "push"); lastPub = publicView(apps); }
     pubMsg = "";
   }catch(e){
     pubMsg = "반영 실패: " + (e instanceof GhError ? e.message : String(e)) + " 수정 내용은 이 브라우저에 남아 있습니다.";
@@ -395,6 +413,7 @@ function renderPubState(){
   $("#pubState").textContent = pubMsg ||
     (p && p.how === "push" ? "✓ 반영했습니다. 다른 기기에는 보통 1~2분 뒤 보입니다." :
      p ? "받은 index.html을 GitHub에 올려야 반영됩니다." :
+     !PUB ? "지금은 전체가 비밀번호로 막혀 있습니다. [사이트에 반영]을 누르면 목록이 공개되고, 그 뒤로는 관리할 때만 비밀번호를 묻습니다. 숨길 앱이 있으면 먼저 숨김으로 바꾸세요." :
      store.get(LS_DRAFT) ? "아직 반영하지 않은 수정이 있습니다(이 브라우저에만 저장됨). [사이트에 반영]을 누르세요." :
      "관리 모드입니다. 수정 후 [사이트에 반영]을 누르면 바로 사이트에 저장됩니다.");
   $("#btnPublish").disabled = busy;
@@ -412,8 +431,21 @@ async function openHub(data){
   const d = store.get(LS_DRAFT);
   if (d){ try{ apps = await decryptJSON(JSON.parse(d), cryptoKey); }catch(e){ clearDraft(); } }
   document.body.classList.remove("locked");
-  $("#gate").style.display = "none";
+  closeGate(); manage = true;
   render();
+}
+function openPublic(){
+  apps = lastPub; cryptoKey = null; manage = false; pubMsg = "";
+  document.body.classList.remove("locked");
+  closeGate(); render();
+}
+async function enterManage(){
+  const k = await loadRememberedKey();
+  if (k){
+    try{ salt = unb64(ENC.salt); const data = await decryptJSON(ENC, k); cryptoKey = k; return await openHub(data); }
+    catch(e){ store.del(LS_KEY); }
+  }
+  gateUnlock();
 }
 async function saveApps(){ pubMsg = ""; if (!store.get(LS_BASE)) store.set(LS_BASE, ENC.iv); store.del(LS_PUB); store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey))); }
 function statusOf(a){ return a.url ? (a.status || "운영중") : "주소미입력"; }
@@ -471,7 +503,7 @@ function renderCards(list){
   }).join("") + `</div>`;
 }
 function renderTable(list){
-  const cols = [["name","이름"],["url","주소"],["category","분류"],["status","상태"],["host","호스팅"],["cname","CNAME 대상"],["updated","수정일"]];
+  const cols = [["name","이름"],["url","주소"],["category","분류"],["status","상태"],...(manage ? [["host","호스팅"],["cname","CNAME 대상"]] : []),["updated","수정일"]];
   if (manage) cols.push(["memo","메모"]);
   const val = (a,k) => k==="status" ? statusOf(a) : (a[k]||"");
   const rows = [...list].sort((x,y) => String(val(x,sortKey)).localeCompare(String(val(y,sortKey)),"ko") * sortDir);
@@ -480,7 +512,7 @@ function renderTable(list){
     <td>${iconHTML(a)} <b>${esc(a.name)}</b>${a.hidden?' <span class="chip">숨김</span>':""}</td>
     <td>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(hostOf(a.url))}</a>`:'<span class="chip st-주소미입력">미입력</span>'}</td>
     <td>${esc(a.category)}</td><td><span class="chip st-${esc(statusOf(a))}">${esc(statusOf(a)==="주소미입력"?"주소 미입력":statusOf(a))}</span></td>
-    <td>${esc(a.host)}</td><td class="mono">${esc(a.cname)}</td><td>${esc(a.updated)}</td>
+    ${manage?`<td>${esc(a.host)}</td><td class="mono">${esc(a.cname)}</td>`:""}<td>${esc(a.updated)}</td>
     ${manage?`<td class="wrapcell">${esc(a.memo)}</td><td>${healthLabel(a.id)}</td><td><button data-edit="${esc(a.id)}">수정</button></td>`:""}</tr>`).join("");
   return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -569,7 +601,7 @@ $("#btnPw").onclick = () => {
     <input type="password" id="pw2" placeholder="비밀번호 확인" autocomplete="new-password">
     <div class="err" id="err"></div>
     <button class="primary" id="go">변경</button><button id="cancel">취소</button>`;
-  $("#cancel").onclick = () => $("#gate").style.display = "none";
+  $("#cancel").onclick = closeGate;
   $("#go").onclick = async () => {
     const a = $("#pw1").value, b = $("#pw2").value;
     if (a.length < 12) return $("#err").textContent = "12자 이상으로 정하세요.";
@@ -589,10 +621,10 @@ $("#btnPw").onclick = () => {
     }
     store.del(LS_KEY); clearDraft();
     $("#gateBox").innerHTML = `<h2>${token ? "비밀번호를 바꿨습니다" : "파일을 받았습니다"}</h2>
-      <p>${token ? "1~2분 뒤 새로고침해 새 비밀번호로 여세요. 그 전까지는 이전 비밀번호로 열립니다." : "받은 index.html을 GitHub에 올리면 새 비밀번호가 적용됩니다."}</p>`;
+      <p>${token ? "1~2분 뒤 새로고침하세요. 그때부터 새 비밀번호가 적용됩니다." : "받은 index.html을 GitHub에 올리면 새 비밀번호가 적용됩니다."}</p>`;
   };
 };
-$("#btnLock").onclick = () => { store.del(LS_KEY); clearDraft(); location.reload(); };
+$("#btnLock").onclick = () => { store.del(LS_KEY); location.reload(); };
 function download(name, text, type){
   const b = new Blob([text], {type}); const u = URL.createObjectURL(b), l = document.createElement("a");
   l.href = u; l.download = name; l.click(); setTimeout(()=>URL.revokeObjectURL(u), 1000);
@@ -610,7 +642,10 @@ $("#btnReset").onclick = async () => {
   clearDraft(); pubMsg = "";
   apps = await decryptJSON(ENC, cryptoKey); render();
 };
-$("#btnManage").onclick = () => { manage = !manage; render(); };
+$("#btnManage").onclick = () => {
+  if (!manage) return enterManage();
+  if (lastPub) openPublic(); else location.reload();
+};
 $("#btnAdd").onclick = () => openEditor(null);
 $("#btnCheck").onclick = checkAll;
 ["#q","#fCat","#fStatus"].forEach(s => $(s).addEventListener("input", render));
@@ -628,11 +663,7 @@ $("#yr").textContent = new Date().getFullYear();
     $("#gateBox").innerHTML = "<h2>열 수 없음</h2><p>HTTPS 주소(https://activewith.net)로 접속하세요.</p>"; return;
   }
   if (!ENC){ return SEED.length ? gateSetup() : ($("#gateBox").innerHTML = "<h2>데이터 없음</h2>"); }
-  const k = await loadRememberedKey();
-  if (k){
-    try{ salt = unb64(ENC.salt); const data = await decryptJSON(ENC, k); cryptoKey = k; return openHub(data); }
-    catch(e){ store.del(LS_KEY); }
-  }
-  gateUnlock();
+  store.del("aw_key_v2");
+  if (PUB) openPublic(); else await enterManage();
 })();
 </script></body></html>
