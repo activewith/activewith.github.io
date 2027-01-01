@@ -366,7 +366,7 @@ async function pushList(list, token){
   const m = html.match(/\/\*ENC\*\/([\s\S]*?)\/\*END\*\//);
   if (!m) throw new GhError(-1, "저장소의 index.html 형식이 예상과 달라 중단했습니다.");
   const remote = JSON.parse(m[1]);
-  if (remote && remote.iv !== (store.get(LS_BASE) || ENC.iv) &&
+  if (remote && ![store.get(LS_BASE) || ENC.iv, (pubInfo() || {}).iv].includes(remote.iv) &&
       !confirm("다른 기기에서 먼저 반영한 변경(또는 비밀번호 변경)이 있습니다.\n계속하면 그 변경은 사라지고 지금 화면의 목록으로 바뀝니다.\n\n덮어쓸까요?")) return null;
   if (!marker("PUB").test(html)) throw new GhError(-1, "저장소의 index.html 형식이 예상과 달라 중단했습니다.");
   const enc = await packList(list);
@@ -379,8 +379,8 @@ async function pushList(list, token){
 function pubInfo(){ try{ return JSON.parse(store.get(LS_PUB) || "null"); }catch(e){ return null; } }
 function markSent(enc, how){
   const seen = (pubInfo() || {seen:[]}).seen;
-  store.set(LS_PUB, JSON.stringify({how, seen:[...new Set([...seen, ENC.iv, store.get(LS_BASE)])].filter(v => v && v !== enc.iv)}));
-  store.set(LS_BASE, enc.iv);
+  store.set(LS_PUB, JSON.stringify({how, iv:enc.iv, seen:[...new Set([...seen, ENC.iv, store.get(LS_BASE)])].filter(v => v && v !== enc.iv)}));
+  if (how === "push") store.set(LS_BASE, enc.iv);   /* 파일은 아직 저장소에 없으므로 기준을 바꾸지 않음 */
 }
 function clearDraft(){ [LS_DRAFT, LS_BASE, LS_PUB].forEach(store.del); }
 
