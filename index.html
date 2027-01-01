@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><script src="chrome-extension://dheimbmpmkbepjjcobigjacfepohombn/contentscript.js"></script>
+<html lang="ko"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>activewith.net</title>
@@ -111,8 +111,7 @@ body.locked .wrap{display:none}
   </header>
 
   <div class="notice manage-only block" id="manageNotice">
-    관리 모드: 수정 내용은 이 브라우저에만 임시 저장됩니다(암호화 상태). 사이트에 반영하려면
-    [암호화된 index.html 받기] → GitHub 저장소에 업로드하세요.
+    <span id="pubState"></span>
   </div>
 
   <div class="toolbar">
@@ -126,7 +125,9 @@ body.locked .wrap{display:none}
     <span class="spacer"></span>
     <button class="manage-only primary" id="btnAdd">+ 앱 추가</button>
     <button class="manage-only" id="btnCheck">연결 확인</button>
-    <button class="manage-only primary" id="btnBuild">암호화된 index.html 받기</button>
+    <button class="manage-only primary" id="btnPublish">사이트에 반영</button>
+    <button class="manage-only" id="btnToken">GitHub 연결</button>
+    <button class="manage-only" id="btnBuild">암호화된 index.html 받기</button>
     <button class="manage-only" id="btnPw">비밀번호 변경</button>
     <button class="manage-only" id="btnExport">JSON 내보내기</button>
     <button class="manage-only" id="btnImport">JSON 가져오기</button>
@@ -144,7 +145,7 @@ body.locked .wrap{display:none}
     <div class="dlg-head" id="dlgTitle">앱 추가</div>
     <div class="dlg-body">
       <label>이름 *<input name="name" required=""></label>
-      <label>아이콘 (이모지)<input name="icon" maxlength="4" placeholder="📊"></label>
+      <label>아이콘 (이모지, 🪟는 Windows 로고)<input name="icon" maxlength="4" placeholder="📊"></label>
       <label class="full">주소 (URL)<input name="url" type="url" placeholder="https://이름.activewith.net"></label>
       <label class="full">설명<textarea name="desc" rows="2"></textarea></label>
       <label>분류<input name="category" list="catList" placeholder="업무 도구 / 게임 …"></label>
@@ -162,7 +163,30 @@ body.locked .wrap{display:none}
       <button type="button" class="danger" id="btnDelete">삭제</button>
       <span class="spacer"></span>
       <button value="cancel" formnovalidate="">취소</button>
-      <button value="save" class="primary">저장</button>
+      <button value="save">저장만</button>
+      <button value="publish" class="primary">저장하고 반영</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="tokDlg">
+  <form method="dialog" id="tokForm">
+    <div class="dlg-head">GitHub 연결 (이 기기에서 한 번만)</div>
+    <div class="dlg-body" style="display:block">
+      <ol style="margin:0 0 12px;padding-left:20px">
+        <li><a id="tokLink" target="_blank" rel="noopener">GitHub 토큰 만들기</a>를 엽니다.</li>
+        <li>Repository access에서 <b>Only select repositories</b> → <b>activewith.github.io</b> 하나만 고릅니다.</li>
+        <li>Permissions의 <b>Contents</b>가 <b>Read and write</b>인지 확인합니다.</li>
+        <li><b>Generate token</b>을 누르고 나온 값을 아래에 붙여 넣습니다.</li>
+      </ol>
+      <input type="password" id="tok" style="width:100%" placeholder="github_pat_…" autocomplete="off">
+      <p style="margin:10px 0 0;font-size:13px;color:var(--sub)">토큰은 암호화되어 이 브라우저에만 저장되고, GitHub 외에는 전송되지 않습니다. 공용 PC에서는 등록하지 마세요.</p>
+      <div id="tokErr" style="color:var(--bad);font-size:13px;min-height:20px;margin-top:6px"></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="danger" id="tokDel">연결 해제</button>
+      <span class="spacer"></span>
+      <button type="button" id="tokCancel">취소</button>
+      <button type="submit" class="primary" id="tokSave">연결</button>
     </div>
   </form>
 </dialog>
@@ -179,10 +203,12 @@ body.locked .wrap{display:none}
    ============================================================ */
 const ENC = /*ENC*/{"v":1,"iter":600000,"salt":"LrloZ0FxjufWNSWm36webg==","iv":"fsZF+yREwLvI9bMK","ct":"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"}/*END*/;
 const SEED = /*SEED*/[]/*END*/;
-const TEMPLATE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const TEMPLATE = ("<!DOCTYPE html>\n" + document.documentElement.outerHTML)
+  .replace(/<script[^>]+src="[a-z-]+-extension:[^>]*><\/script>/g, "");
 
 const ITER = 600000;
-const LS_KEY = "aw_key_v2", LS_DRAFT = "aw_draft_v2", LS_VIEW = "aw_view_v1";
+const LS_KEY = "aw_key_v2", LS_DRAFT = "aw_draft_v2", LS_VIEW = "aw_view_v1",
+  LS_TOKEN = "aw_gh_token_v1", LS_BASE = "aw_base_v1", LS_PUB = "aw_pub_v1";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store = {
@@ -275,9 +301,12 @@ function gateSetup(){
 
 /* ---------- 파일 생성 ---------- */
 function marker(name){ return new RegExp("/\\*" + name + "\\*/[\\s\\S]*?/\\*END\\*/"); }
-async function downloadEncrypted(list){
+async function packList(list){
   const pack = await encryptJSON(list, cryptoKey);
-  const enc = {v:1, iter:ITER, salt:b64(salt), iv:pack.iv, ct:pack.ct};
+  return {v:1, iter:ITER, salt:b64(salt), iv:pack.iv, ct:pack.ct};
+}
+async function downloadEncrypted(list){
+  const enc = await packList(list);
   let html = TEMPLATE
     .replace(marker("ENC"), () => "/*ENC*/" + JSON.stringify(enc) + "/*END*/")
     .replace(marker("SEED"), () => "/*SEED*/[]/*END*/");
@@ -286,6 +315,89 @@ async function downloadEncrypted(list){
   const u = URL.createObjectURL(b), l = document.createElement("a");
   l.href = u; l.download = "index.html"; document.body.appendChild(l); l.click(); l.remove();
   setTimeout(()=>URL.revokeObjectURL(u), 2000);
+  return enc;
+}
+
+/* ---------- GitHub에 바로 반영 ----------
+   저장소의 최신 index.html을 읽어 ENC(암호화된 목록)만 바꿔 커밋합니다.
+   화면·기능 코드는 저장소에 있는 것을 그대로 두므로 되돌아가지 않습니다. */
+const GH_FILE = "https://api.github.com/repos/activewith/activewith.github.io/contents/index.html";
+const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=activewith-hub&description=activewith.net+app+list&target_name=activewith&expires_in=365&contents=write";
+class GhError extends Error{ constructor(status, msg){ super(msg); this.status = status; } }
+async function gh(token, opt = {}){
+  let r;
+  try{
+    r = await fetch(GH_FILE + (opt.method ? "" : "?ref=main&t=" + Date.now()), {...opt, cache:"no-store",
+      headers:{Accept:"application/vnd.github+json", Authorization:"Bearer " + token}});
+  }catch(e){ throw new GhError(0, "GitHub에 연결하지 못했습니다. 인터넷 연결을 확인하세요."); }
+  if (r.ok) return r.json();
+  throw new GhError(r.status,
+    r.status === 401 ? "토큰이 잘못됐거나 만료됐습니다. 새로 만들어 연결하세요." :
+    r.status === 403 || r.status === 404 ? "토큰에 쓰기 권한이 없습니다. 저장소 activewith.github.io 선택과 Contents: Read and write를 확인하세요." :
+    r.status === 409 || r.status === 422 ? "그사이 저장소 파일이 바뀌었습니다. 다시 눌러 주세요." :
+    "GitHub 오류 (" + r.status + "). 잠시 뒤 다시 시도하세요.");
+}
+async function getToken(){
+  try{ return await decryptJSON(JSON.parse(store.get(LS_TOKEN)), cryptoKey); }catch(e){ return null; }
+}
+async function setToken(t){ store.set(LS_TOKEN, JSON.stringify(await encryptJSON(t, cryptoKey))); }
+function bytesToB64(u8){ let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); }
+
+/* 반환: 새 ENC. 사용자가 덮어쓰기를 취소하면 null */
+async function pushList(list, token){
+  const cur = await gh(token);
+  const html = td.decode(unb64(cur.content.replace(/\s/g, "")));
+  const m = html.match(/\/\*ENC\*\/([\s\S]*?)\/\*END\*\//);
+  if (!m) throw new GhError(-1, "저장소의 index.html 형식이 예상과 달라 중단했습니다.");
+  const remote = JSON.parse(m[1]);
+  if (remote && remote.iv !== (store.get(LS_BASE) || ENC.iv) &&
+      !confirm("다른 기기에서 먼저 반영한 변경(또는 비밀번호 변경)이 있습니다.\n계속하면 그 변경은 사라지고 지금 화면의 목록으로 바뀝니다.\n\n덮어쓸까요?")) return null;
+  const enc = await packList(list);
+  const out = html.replace(marker("ENC"), () => "/*ENC*/" + JSON.stringify(enc) + "/*END*/");
+  await gh(token, {method:"PUT", body:JSON.stringify({message:"앱 목록 수정", branch:"main", sha:cur.sha, content:bytesToB64(te.encode(out))})});
+  return enc;
+}
+/* GitHub Pages에 새 파일이 뜰 때까지(보통 1~2분) 이 브라우저는 임시본을 보여 준다 */
+function pubInfo(){ try{ return JSON.parse(store.get(LS_PUB) || "null"); }catch(e){ return null; } }
+function markSent(enc, how){
+  const seen = (pubInfo() || {seen:[]}).seen;
+  store.set(LS_PUB, JSON.stringify({how, seen:[...new Set([...seen, ENC.iv, store.get(LS_BASE)])].filter(v => v && v !== enc.iv)}));
+  store.set(LS_BASE, enc.iv);
+}
+function clearDraft(){ [LS_DRAFT, LS_BASE, LS_PUB].forEach(store.del); }
+
+let busy = false, pubMsg = "";
+async function publish(){
+  if (busy) return;
+  const token = await getToken();
+  if (!token) return openToken(true);
+  busy = true; pubMsg = "반영 중…"; render();
+  try{
+    store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey)));
+    const enc = await pushList(apps, token);
+    if (enc) markSent(enc, "push");
+    pubMsg = "";
+  }catch(e){
+    pubMsg = "반영 실패: " + (e instanceof GhError ? e.message : String(e)) + " 수정 내용은 이 브라우저에 남아 있습니다.";
+    if (e.status === 401) openToken(true, e.message);
+  }finally{ busy = false; render(); }
+}
+let publishAfterToken = false;
+function openToken(thenPublish, msg){
+  publishAfterToken = !!thenPublish;
+  $("#tokLink").href = TOKEN_URL;
+  $("#tok").value = ""; $("#tokErr").textContent = msg || "";
+  $("#tokDel").style.visibility = store.get(LS_TOKEN) ? "visible" : "hidden";
+  if (!$("#tokDlg").open) $("#tokDlg").showModal();
+}
+function renderPubState(){
+  const p = pubInfo();
+  $("#pubState").textContent = pubMsg ||
+    (p && p.how === "push" ? "✓ 반영했습니다. 다른 기기에는 보통 1~2분 뒤 보입니다." :
+     p ? "받은 index.html을 GitHub에 올려야 반영됩니다." :
+     store.get(LS_DRAFT) ? "아직 반영하지 않은 수정이 있습니다(이 브라우저에만 저장됨). [사이트에 반영]을 누르세요." :
+     "관리 모드입니다. 수정 후 [사이트에 반영]을 누르면 바로 사이트에 저장됩니다.");
+  $("#btnPublish").disabled = busy;
 }
 
 /* ---------- 허브 ---------- */
@@ -295,15 +407,21 @@ const health = {};
 
 async function openHub(data){
   apps = data;
+  const p = pubInfo();
+  if (p && !p.seen.includes(ENC.iv)) clearDraft();   /* 새 파일이 사이트에 올라옴 → 임시본 정리 */
   const d = store.get(LS_DRAFT);
-  if (d){ try{ apps = await decryptJSON(JSON.parse(d), cryptoKey); }catch(e){ store.del(LS_DRAFT); } }
+  if (d){ try{ apps = await decryptJSON(JSON.parse(d), cryptoKey); }catch(e){ clearDraft(); } }
   document.body.classList.remove("locked");
   $("#gate").style.display = "none";
   render();
 }
-async function saveApps(){ store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey))); }
+async function saveApps(){ pubMsg = ""; if (!store.get(LS_BASE)) store.set(LS_BASE, ENC.iv); store.del(LS_PUB); store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey))); }
 function statusOf(a){ return a.url ? (a.status || "운영중") : "주소미입력"; }
 function hostOf(url){ try{ return new URL(url).host; }catch(e){ return url || ""; } }
+
+/* 아이콘 칸의 🪟는 Windows 로고로 표시 */
+const WIN_LOGO = `<svg viewBox="0 0 22 22" width="1.1em" height="1.1em" fill="#0078d4" role="img" aria-label="Windows" style="vertical-align:-.15em"><path d="M0 0h10.5v10.5H0zM11.5 0H22v10.5H11.5zM0 11.5h10.5V22H0zM11.5 11.5H22V22H11.5z"/></svg>`;
+const iconHTML = a => /^🪟\uFE0F?$/u.test(a.icon || "") ? WIN_LOGO : esc(a.icon || "🔗");
 
 function filtered(){
   const q = $("#q").value.trim().toLowerCase();
@@ -339,7 +457,7 @@ function renderCards(list){
   return `<div class="grid">` + list.map(a => {
     const st = statusOf(a);
     return `<div class="card${a.hidden?" hidden-app":""}">
-      <div class="card-top"><div class="icon">${esc(a.icon || "🔗")}</div>
+      <div class="card-top"><div class="icon">${iconHTML(a)}</div>
         <div style="min-width:0"><h3>${esc(a.name)}</h3><div class="url">${a.url ? esc(hostOf(a.url)) : "주소 미입력"}</div></div></div>
       <p class="desc">${esc(a.desc)}</p>
       <div class="chips"><span class="chip st-${esc(st)}">${st==="주소미입력"?"주소 미입력":esc(st)}</span>
@@ -359,7 +477,7 @@ function renderTable(list){
   const rows = [...list].sort((x,y) => String(val(x,sortKey)).localeCompare(String(val(y,sortKey)),"ko") * sortDir);
   const head = cols.map(([k,l]) => `<th data-sort="${k}" class="${k===sortKey?"sorted":""}" data-dir="${sortDir>0?"▲":"▼"}">${l}</th>`).join("") + (manage?"<th></th><th></th>":"");
   const body = rows.map(a => `<tr>
-    <td>${esc(a.icon||"🔗")} <b>${esc(a.name)}</b>${a.hidden?' <span class="chip">숨김</span>':""}</td>
+    <td>${iconHTML(a)} <b>${esc(a.name)}</b>${a.hidden?' <span class="chip">숨김</span>':""}</td>
     <td>${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(hostOf(a.url))}</a>`:'<span class="chip st-주소미입력">미입력</span>'}</td>
     <td>${esc(a.category)}</td><td><span class="chip st-${esc(statusOf(a))}">${esc(statusOf(a)==="주소미입력"?"주소 미입력":statusOf(a))}</span></td>
     <td>${esc(a.host)}</td><td class="mono">${esc(a.cname)}</td><td>${esc(a.updated)}</td>
@@ -370,6 +488,7 @@ function render(){
   document.body.classList.toggle("manage", manage);
   $("#btnManage").textContent = manage ? "✓ 관리 종료" : "⚙︎ 관리";
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+  renderPubState();
   refreshFilters();
   const list = filtered();
   $("#list").innerHTML = list.length ? (view==="table" ? renderTable(list) : renderCards(list))
@@ -390,7 +509,8 @@ function openEditor(id){
   $("#dlg").showModal();
 }
 $("#dlg").addEventListener("close", async () => {
-  if ($("#dlg").returnValue !== "save") return;
+  const act = $("#dlg").returnValue;
+  if (act !== "save" && act !== "publish") return;
   const f = $("#form"), d = {};
   for (const k of FIELDS) d[k] = f.elements[k].value.trim();
   d.tags = f.elements.tags.value.split(",").map(s=>s.trim()).filter(Boolean);
@@ -402,11 +522,12 @@ $("#dlg").addEventListener("close", async () => {
     apps.push({id, ...d});
   }
   await saveApps(); render();
+  if (act === "publish") await publish();
 });
 $("#btnDelete").onclick = async () => {
   if (!editingId) return;
   apps = apps.filter(x=>x.id!==editingId);
-  await saveApps(); $("#dlg").close(); render();
+  await saveApps(); $("#dlg").close("cancel"); render();
 };
 
 /* ---------- 연결 확인 ---------- */
@@ -422,29 +543,56 @@ async function checkAll(){
 }
 
 /* ---------- 관리 기능 ---------- */
-$("#btnBuild").onclick = async () => { await downloadEncrypted(apps); store.del(LS_DRAFT); };
+$("#btnBuild").onclick = async () => {
+  store.set(LS_DRAFT, JSON.stringify(await encryptJSON(apps, cryptoKey)));
+  markSent(await downloadEncrypted(apps), "file"); render();
+};
+$("#btnPublish").onclick = publish;
+$("#btnToken").onclick = () => openToken(false);
+$("#tokCancel").onclick = () => $("#tokDlg").close();
+$("#tokDel").onclick = () => { store.del(LS_TOKEN); $("#tokDlg").close(); };
+$("#tokForm").onsubmit = async e => {
+  e.preventDefault();
+  const t = $("#tok").value.trim(); if (!t) return;
+  $("#tokSave").disabled = true; $("#tokErr").textContent = "확인 중…";
+  try{
+    await gh(t); await setToken(t); $("#tok").value = ""; $("#tokDlg").close();
+    if (publishAfterToken) await publish();
+  }catch(err){ $("#tokErr").textContent = err.message; }
+  finally{ $("#tokSave").disabled = false; }
+};
 $("#btnPw").onclick = () => {
   $("#gate").style.display = "grid";
   $("#gateBox").innerHTML = `<h2>비밀번호 변경</h2>
-    <p>새 비밀번호로 암호화된 index.html이 다운로드됩니다. 업로드해야 반영됩니다.</p>
+    <p>GitHub이 연결돼 있으면 바로 반영되고, 아니면 암호화된 index.html을 받아 직접 올려야 합니다.</p>
     <input type="password" id="pw1" placeholder="새 비밀번호 (12자 이상)" autocomplete="new-password">
     <input type="password" id="pw2" placeholder="비밀번호 확인" autocomplete="new-password">
     <div class="err" id="err"></div>
-    <button class="primary" id="go">변경하고 받기</button><button id="cancel">취소</button>`;
+    <button class="primary" id="go">변경</button><button id="cancel">취소</button>`;
   $("#cancel").onclick = () => $("#gate").style.display = "none";
   $("#go").onclick = async () => {
     const a = $("#pw1").value, b = $("#pw2").value;
     if (a.length < 12) return $("#err").textContent = "12자 이상으로 정하세요.";
     if (a !== b) return $("#err").textContent = "두 비밀번호가 다릅니다.";
     $("#go").disabled = true; $("#err").textContent = "암호화 중…";
-    salt = crypto.getRandomValues(new Uint8Array(16));
-    cryptoKey = await deriveKey(a, salt, ITER);
-    await downloadEncrypted(apps);
-    store.del(LS_KEY); store.del(LS_DRAFT);
-    $("#gate").style.display = "none";
+    const token = await getToken(), old = [salt, cryptoKey];
+    try{
+      salt = crypto.getRandomValues(new Uint8Array(16));
+      cryptoKey = await deriveKey(a, salt, ITER);
+      if (token){
+        if (!await pushList(apps, token)) throw new Error("취소했습니다.");
+        await setToken(token);
+      } else await downloadEncrypted(apps);
+    }catch(e){
+      [salt, cryptoKey] = old;
+      $("#err").textContent = e.message; $("#go").disabled = false; return;
+    }
+    store.del(LS_KEY); clearDraft();
+    $("#gateBox").innerHTML = `<h2>${token ? "비밀번호를 바꿨습니다" : "파일을 받았습니다"}</h2>
+      <p>${token ? "1~2분 뒤 새로고침해 새 비밀번호로 여세요. 그 전까지는 이전 비밀번호로 열립니다." : "받은 index.html을 GitHub에 올리면 새 비밀번호가 적용됩니다."}</p>`;
   };
 };
-$("#btnLock").onclick = () => { store.del(LS_KEY); store.del(LS_DRAFT); location.reload(); };
+$("#btnLock").onclick = () => { store.del(LS_KEY); clearDraft(); location.reload(); };
 function download(name, text, type){
   const b = new Blob([text], {type}); const u = URL.createObjectURL(b), l = document.createElement("a");
   l.href = u; l.download = name; l.click(); setTimeout(()=>URL.revokeObjectURL(u), 1000);
@@ -459,7 +607,7 @@ $("#fileIn").onchange = async e => {
   e.target.value = "";
 };
 $("#btnReset").onclick = async () => {
-  store.del(LS_DRAFT);
+  clearDraft(); pubMsg = "";
   apps = await decryptJSON(ENC, cryptoKey); render();
 };
 $("#btnManage").onclick = () => { manage = !manage; render(); };
